@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PayPal JS SDK Standard Integration</title>
+    <style>
+      body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
+      .pp-message { margin: 10px 0; }
+      #result-message { margin-top: 16px; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <h2>Standard Integration (Buttons + Messages)</h2>
+    <div id="paypal-button-container"></div>
+    <p id="result-message"></p>
+
+    <h3 style="margin-top:24px">Pay Later Messages</h3>
+    <div class="pp-message" id="msg-us-p4">US-P4 — $198</div>
+    <div class="pp-message" id="msg-us-monthly">US-monthly — $200</div>
+    <div class="pp-message" id="msg-gb">GB — £198</div>
+    <div class="pp-message" id="msg-de">DE — €100</div>
+    <div class="pp-message" id="msg-au">AU — $100</div>
+    <div class="pp-message" id="msg-ca">CA — $200</div>
+    <div class="pp-message" id="msg-fr">FR — €200</div>
+    <div class="pp-message" id="msg-it">IT — €100</div>
+    <div class="pp-message" id="msg-es">ES — €100</div>
+
+    <script>
+      // Dynamically load PayPal SDK with client ID from server
+      (async () => {
+        const res = await fetch('/api/client-id');
+        const { clientId } = await res.json();
+        const script = document.createElement('script');
+        script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}&components=buttons,messages&buyer-country=US`;
+        script.onload = () => initPayPal();
+        document.head.appendChild(script);
+      })();
+
+      function initPayPal() {
+        // Buttons
+        window.paypal.Buttons({
+          message: { amount: 198, buyerCountry: 'US' },
+          style: { shape: 'rect', layout: 'vertical' },
+          async createOrder() {
+            try {
+              const response = await fetch('/api/orders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  payload: {
+                    intent: 'CAPTURE',
+                    payment_source: {
+                      paypal: {
+                        experience_context: {
+                          payment_method_preference: 'IMMEDIATE_PAYMENT_REQUIRED',
+                          landing_page: 'LOGIN',
+                          user_action: 'CONTINUE',
+                          return_url: 'https://example.com/returnUrl',
+                          cancel_url: 'https://example.com/cancelUrl',
+                        }
+                      }
+                    },
+                    purchase_units: [{
+                      amount: { currency_code: 'USD', value: '100.00' },
+                    }],
+                  }
+                }),
+              });
+              const orderData = await response.json();
+              resultMessage(`Order ID: ${orderData.id}`);
+              if (orderData.id) return orderData.id;
+              throw new Error(JSON.stringify(orderData));
+            } catch (error) {
+              console.error(error);
+              resultMessage(`Could not initiate PayPal Checkout...<br><br>${error}`);
+            }
+          },
+          async onApprove(data, actions) {
+            try {
+              const response = await fetch(`/api/orders/${data.orderID}/capture`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+              });
+              const orderData = await response.json();
+              const errorDetail = orderData?.details?.[0];
+              if (errorDetail?.issue === 'INSTRUMENT_DECLINED') return actions.restart();
+              if (errorDetail) throw new Error(`${errorDetail.description} (${orderData.debug_id})`);
+              const transaction = orderData?.purchase_units?.[0]?.payments?.captures?.[0] ||
+                orderData?.purchase_units?.[0]?.payments?.authorizations?.[0];
+              resultMessage(`Transaction ${transaction.status}: ${transaction.id}`);
+              console.log('Capture result', JSON.stringify(orderData, null, 2));
+            } catch (error) {
+              console.error(error);
+              resultMessage(`Transaction failed: ${error}`);
+            }
+          },
+        }).render('#paypal-button-container');
+
+        // Messages
+        const messages = [
+          { selector: '#msg-us-p4', amount: 198, buyerCountry: 'US' },
+          { selector: '#msg-us-monthly', amount: 200, buyerCountry: 'US' },
+          { selector: '#msg-gb', amount: 198, buyerCountry: 'GB' },
+          { selector: '#msg-de', amount: 100, buyerCountry: 'DE' },
+          { selector: '#msg-au', amount: 100, buyerCountry: 'AU' },
+          { selector: '#msg-ca', amount: 200, buyerCountry: 'CA' },
+          { selector: '#msg-fr', amount: 200, buyerCountry: 'FR' },
+          { selector: '#msg-it', amount: 100, buyerCountry: 'IT' },
+          { selector: '#msg-es', amount: 100, buyerCountry: 'ES' },
+        ];
+        messages.forEach(m => {
+          paypal.Messages({
+            amount: m.amount,
+            buyerCountry: m.buyerCountry,
+            pageType: 'product-details',
+            style: { layout: 'text', logo: { type: 'inline' } },
+          }).render(m.selector);
+        });
+      }
+
+      function resultMessage(message) {
+        document.querySelector('#result-message').innerHTML = message;
+      }
+    </script>
+  </body>
+</html>

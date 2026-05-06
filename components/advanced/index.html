@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" type="text/css"
+      href="https://www.paypalobjects.com/webstatic/en_US/developer/docs/css/cardfields.css" />
+    <title>PayPal JS SDK Advanced Integration - Card Fields</title>
+    <style>
+      body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
+      .test-cards { font-size: 12px; color: #666; margin-bottom: 16px; }
+    </style>
+  </head>
+  <body>
+    <h2>Advanced Integration (Card Fields)</h2>
+    <p class="test-cards">
+      Test: Visa 4868719460707704 | MC 5329879786234393 | Exp: 01/25 | CVV: 123
+    </p>
+    <div id="paypal-button-container" class="paypal-button-container"></div>
+    <div id="card-form" class="card_container">
+      <div id="card-name-field-container"></div>
+      <div id="card-number-field-container"></div>
+      <div id="card-expiry-field-container"></div>
+      <div id="card-cvv-field-container"></div>
+      <button id="multi-card-field-button" type="button">Pay now with Card</button>
+    </div>
+    <p id="result-message"></p>
+
+    <script>
+      (async () => {
+        const res = await fetch('/api/client-id');
+        const { clientId } = await res.json();
+        const script = document.createElement('script');
+        script.src = `https://www.paypal.com/sdk/js?components=buttons,card-fields&client-id=${clientId}`;
+        script.onload = () => initCardFields();
+        document.head.appendChild(script);
+      })();
+
+      async function createOrderCallback() {
+        try {
+          const response = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              payload: {
+                intent: 'CAPTURE',
+                payment_source: {
+                  card: {
+                    attributes: {
+                      vault: { store_in_vault: 'ON_SUCCESS' },
+                      verification: { method: 'SCA_ALWAYS' },
+                    },
+                    experience_context: {
+                      shipping_preference: 'NO_SHIPPING',
+                      return_url: 'https://example.com/returnUrl',
+                      cancel_url: 'https://example.com/cancelUrl',
+                    },
+                  },
+                },
+                purchase_units: [{ amount: { currency_code: 'USD', value: '110.00' } }],
+              }
+            }),
+          });
+          const orderData = await response.json();
+          if (orderData.id) return orderData.id;
+          throw new Error(JSON.stringify(orderData));
+        } catch (error) {
+          console.error(error);
+          resultMessage(`Could not initiate PayPal Checkout...<br><br>${error}`);
+        }
+      }
+
+      async function onApproveCallback(data, actions) {
+        try {
+          const response = await fetch(`/api/orders/${data.orderID}/capture`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          const orderData = await response.json();
+          const transaction = orderData?.purchase_units?.[0]?.payments?.captures?.[0] ||
+            orderData?.purchase_units?.[0]?.payments?.authorizations?.[0];
+          const errorDetail = orderData?.details?.[0];
+
+          if (errorDetail?.issue === 'INSTRUMENT_DECLINED' && !data.card && actions) {
+            return actions.restart();
+          } else if (errorDetail || !transaction || transaction.status === 'DECLINED') {
+            throw new Error(transaction ? `Transaction ${transaction.status}: ${transaction.id}` : JSON.stringify(orderData));
+          } else {
+            resultMessage(`Transaction ${transaction.status}: ${transaction.id}<br><br>See console for details`);
+            console.log('Capture result', JSON.stringify(orderData, null, 2));
+          }
+        } catch (error) {
+          console.error(error);
+          resultMessage(`Transaction failed: ${error}`);
+        }
+      }
+
+      function initCardFields() {
+        window.paypal.Buttons({
+          createOrder: createOrderCallback,
+          onApprove: onApproveCallback,
+        }).render('#paypal-button-container');
+
+        const cardField = window.paypal.CardFields({
+          createOrder: createOrderCallback,
+          onApprove: onApproveCallback,
+        });
+
+        if (cardField.isEligible()) {
+          cardField.NameField().render('#card-name-field-container');
+          cardField.NumberField().render('#card-number-field-container');
+          cardField.CVVField().render('#card-cvv-field-container');
+          cardField.ExpiryField().render('#card-expiry-field-container');
+
+          document.getElementById('multi-card-field-button')
+            .addEventListener('click', () => {
+              cardField.submit().catch((error) => {
+                resultMessage(`Transaction failed: ${error}`);
+              });
+            });
+        } else {
+          document.querySelector('#card-form').style.display = 'none';
+        }
+      }
+
+      function resultMessage(message) {
+        document.querySelector('#result-message').innerHTML = message;
+      }
+    </script>
+  </body>
+</html>

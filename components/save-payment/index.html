@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PayPal JS SDK Save Payment Method Integration</title>
+    <style>
+      body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+    <h2>Save Payment Method (Vault)</h2>
+    <p style="font-size:13px;color:#666">PayPal vault with returning payer support (id_token)</p>
+    <div id="paypal-button-container"></div>
+    <p id="result-message"></p>
+
+    <script>
+      (async () => {
+        try {
+          // Get client ID and id_token
+          const [clientRes, tokenRes] = await Promise.all([
+            fetch('/api/client-id'),
+            fetch('/api/id-token'),
+          ]);
+          const { clientId } = await clientRes.json();
+          const { idToken } = await tokenRes.json();
+
+          const script = document.createElement('script');
+          script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}`;
+          if (idToken) script.setAttribute('data-user-id-token', idToken);
+          script.onload = () => initVault();
+          document.head.appendChild(script);
+        } catch (err) {
+          console.error('Failed to load SDK:', err);
+        }
+      })();
+
+      function initVault() {
+        window.paypal.Buttons({
+          async createOrder() {
+            try {
+              const response = await fetch('/api/orders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  payload: {
+                    intent: 'CAPTURE',
+                    purchase_units: [{
+                      amount: { currency_code: 'USD', value: '110.00' },
+                    }],
+                    payment_source: {
+                      paypal: {
+                        attributes: {
+                          vault: {
+                            store_in_vault: 'ON_SUCCESS',
+                            usage_type: 'MERCHANT',
+                            customer_type: 'CONSUMER',
+                            permit_multiple_payment_tokens: 'true',
+                          },
+                        },
+                        experience_context: {
+                          return_url: 'http://example.com',
+                          cancel_url: 'http://example.com',
+                          shipping_preference: 'NO_SHIPPING',
+                        },
+                      },
+                    },
+                  }
+                }),
+              });
+              const orderData = await response.json();
+              if (orderData.id) return orderData.id;
+              throw new Error(JSON.stringify(orderData));
+            } catch (error) {
+              console.error(error);
+              resultMessage(`Could not initiate PayPal Checkout...<br><br>${error}`);
+            }
+          },
+          async onApprove(data, actions) {
+            try {
+              const response = await fetch(`/api/orders/${data.orderID}/capture`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+              });
+              const orderData = await response.json();
+              const errorDetail = orderData?.details?.[0];
+              if (errorDetail?.issue === 'INSTRUMENT_DECLINED') return actions.restart();
+              if (errorDetail) throw new Error(`${errorDetail.description} (${orderData.debug_id})`);
+
+              const transaction = orderData?.purchase_units?.[0]?.payments?.captures?.[0] ||
+                orderData?.purchase_units?.[0]?.payments?.authorizations?.[0];
+
+              const vault = orderData?.payment_source?.paypal?.attributes?.vault;
+              const vaultInfo = vault
+                ? `<br>Vault Customer ID: ${vault.customer?.id}<br><a href="?customerID=${vault.customer?.id}">See returning buyer experience</a>`
+                : '';
+              resultMessage(`Transaction ${transaction.status}: ${transaction.id}${vaultInfo}`);
+              console.log('Capture result', JSON.stringify(orderData, null, 2));
+            } catch (error) {
+              console.error(error);
+              resultMessage(`Transaction failed: ${error}`);
+            }
+          },
+        }).render('#paypal-button-container');
+      }
+
+      function resultMessage(message) {
+        document.querySelector('#result-message').innerHTML = message;
+      }
+    </script>
+  </body>
+</html>

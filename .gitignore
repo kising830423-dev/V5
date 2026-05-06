@@ -1,0 +1,6 @@
+node_modules/
+.env
+/apple/
+/docs-examples-main/
+/fastlane/
+/google/
