@@ -24,6 +24,7 @@
       <h6>Basic Integration (no amount breakdown / no shipping)</h6>
       <div id="applepay-container"></div>
       <div><i>Test with Apple Pay Test Cards on Sandbox. <a target="_blank" href="https://developer.apple.com/apple-pay/sandbox-testing/">Find them here</a></i></div>
+      <p id="result-message" style="margin-top:12px;font-size:14px;"></p>
     </div>
 
     <script>
@@ -110,19 +111,33 @@
               const { id } = await orderResponse.json();
               console.log('Order created:', id);
 
-              await applepay.confirmOrder({
+              const confirmResult = await applepay.confirmOrder({
                 orderId: id,
                 token: event.payment.token,
                 billingContact: event.payment.billingContact,
                 shippingContact: event.payment.shippingContact,
               });
+              console.log('Confirm result:', JSON.stringify(confirmResult, null, 2));
 
-              await fetch(`/api/orders/${id}/capture`, { method: 'POST' });
+              const captureRes = await fetch(`/api/orders/${id}/capture`, { method: 'POST' });
+              const captureData = await captureRes.json();
+              console.log('Capture result:', JSON.stringify(captureData, null, 2));
 
               session.completePayment({ status: window.ApplePaySession.STATUS_SUCCESS });
+
+              const transaction = captureData?.purchase_units?.[0]?.payments?.captures?.[0];
+              if (transaction) {
+                document.getElementById('result-message').innerHTML =
+                  `<strong style="color:green">Transaction ${transaction.status}: ${transaction.id}</strong><br>Order: ${id}`;
+              } else {
+                document.getElementById('result-message').innerHTML =
+                  `<strong style="color:green">Payment Completed</strong><br>Order: ${id}`;
+              }
             } catch (err) {
               console.error(err);
               session.completePayment({ status: window.ApplePaySession.STATUS_FAILURE });
+              document.getElementById('result-message').innerHTML =
+                `<strong style="color:red">Payment Failed:</strong> ${err.message}`;
             }
           };
 

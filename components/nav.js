@@ -13,7 +13,7 @@
 
   const nav = document.createElement('div');
   nav.innerHTML = `
-    <div style="display:flex;align-items:center;background:#111;border-bottom:1px solid #222;height:44px;padding:0 16px;gap:12px;width:100%;">
+    <div style="position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#111;border-bottom:1px solid #222;height:44px;padding:0 16px;gap:12px;width:100%;">
       <span style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;flex-shrink:0;">V5</span>
       <div style="width:1px;height:20px;background:#333;flex-shrink:0;"></div>
       ${products.map(p => {
@@ -31,7 +31,7 @@
   if (!document.querySelector('#v5-nav-styles')) {
     const style = document.createElement('style');
     style.id = 'v5-nav-styles';
-    style.textContent = '* { margin: 0; padding: 0; box-sizing: border-box; }';
+    style.textContent = '* { margin: 0; padding: 0; box-sizing: border-box; } body { padding-top: 44px !important; }';
     document.head.insertBefore(style, document.head.firstChild);
   }
 })();
