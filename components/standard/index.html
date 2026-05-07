@@ -6,39 +6,40 @@
     <title>PayPal JS SDK Standard Integration</title>
     <style>
       body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
-      .pp-message { margin: 10px 0; }
       #result-message { margin-top: 16px; padding: 8px; }
     </style>
   </head>
   <body>
-    <h2>Standard Integration (Buttons + Messages)</h2>
+    <script src="/components/nav.js"></script>
+    <h2 style="padding:20px 20px 0">Standard Integration (Buttons + Messages)</h2>
     <div id="paypal-button-container"></div>
     <p id="result-message"></p>
 
     <h3 style="margin-top:24px">Pay Later Messages</h3>
-    <div class="pp-message" id="msg-us-p4">US-P4 — $198</div>
-    <div class="pp-message" id="msg-us-monthly">US-monthly — $200</div>
-    <div class="pp-message" id="msg-gb">GB — £198</div>
-    <div class="pp-message" id="msg-de">DE — €100</div>
-    <div class="pp-message" id="msg-au">AU — $100</div>
-    <div class="pp-message" id="msg-ca">CA — $200</div>
-    <div class="pp-message" id="msg-fr">FR — €200</div>
-    <div class="pp-message" id="msg-it">IT — €100</div>
-    <div class="pp-message" id="msg-es">ES — €100</div>
+    <div class="pp-message">US-P4</div>
+    <div class="pp-message-M">US-monthly</div>
+    <div class="pp-message0">GB</div>
+    <div class="pp-message1">DE</div>
+    <div class="pp-message2">AU</div>
+    <div class="pp-message3">CA</div>
+    <div class="pp-message4">FR</div>
+    <div class="pp-message5">IT</div>
+    <div class="pp-message6">ES</div>
 
     <script>
-      // Dynamically load PayPal SDK with client ID from server
       (async () => {
         const res = await fetch('/api/client-id');
         const { clientId } = await res.json();
         const script = document.createElement('script');
         script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}&components=buttons,messages&buyer-country=US`;
-        script.onload = () => initPayPal();
+        script.onload = () => {
+          initButtons();
+          initMessages();
+        };
         document.head.appendChild(script);
       })();
 
-      function initPayPal() {
-        // Buttons
+      function initButtons() {
         window.paypal.Buttons({
           message: { amount: 198, buyerCountry: 'US' },
           style: { shape: 'rect', layout: 'vertical' },
@@ -96,27 +97,18 @@
             }
           },
         }).render('#paypal-button-container');
+      }
 
-        // Messages
-        const messages = [
-          { selector: '#msg-us-p4', amount: 198, buyerCountry: 'US' },
-          { selector: '#msg-us-monthly', amount: 200, buyerCountry: 'US' },
-          { selector: '#msg-gb', amount: 198, buyerCountry: 'GB' },
-          { selector: '#msg-de', amount: 100, buyerCountry: 'DE' },
-          { selector: '#msg-au', amount: 100, buyerCountry: 'AU' },
-          { selector: '#msg-ca', amount: 200, buyerCountry: 'CA' },
-          { selector: '#msg-fr', amount: 200, buyerCountry: 'FR' },
-          { selector: '#msg-it', amount: 100, buyerCountry: 'IT' },
-          { selector: '#msg-es', amount: 100, buyerCountry: 'ES' },
-        ];
-        messages.forEach(m => {
-          paypal.Messages({
-            amount: m.amount,
-            buyerCountry: m.buyerCountry,
-            pageType: 'product-details',
-            style: { layout: 'text', logo: { type: 'inline' } },
-          }).render(m.selector);
-        });
+      function initMessages() {
+        paypal.Messages({ amount: 198, buyerCountry: "US", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message');
+        paypal.Messages({ amount: 200, buyerCountry: "US", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message-M');
+        paypal.Messages({ amount: 198, buyerCountry: "GB", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message0');
+        paypal.Messages({ amount: 100, buyerCountry: "DE", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message1');
+        paypal.Messages({ amount: 100, buyerCountry: "AU", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message2');
+        paypal.Messages({ amount: 200, buyerCountry: "CA", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message3');
+        paypal.Messages({ amount: 200, buyerCountry: "FR", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message4');
+        paypal.Messages({ amount: 100, buyerCountry: "IT", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message5');
+        paypal.Messages({ amount: 100, buyerCountry: "ES", pageType: "product-details", style: { layout: "text", logo: { type: "inline" } } }).render('.pp-message6');
       }
 
       function resultMessage(message) {
