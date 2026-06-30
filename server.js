@@ -8,13 +8,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const { PAYPAL_MERCHANT_ID, DOMAINS = 'example.com', PORT = 8888 } = process.env;
 
+// Fallback to legacy PAYPAL_CLIENT_ID if region-prefixed vars are not set
+const fallbackId     = process.env.PAYPAL_CLIENT_ID;
+const fallbackSecret = process.env.PAYPAL_CLIENT_SECRET;
+
 // All available regions
 const REGIONS = {
-  C2: { label: 'C2',            clientId: process.env.C2_CLIENT_ID, clientSecret: process.env.C2_CLIENT_SECRET },
-  NL: { label: 'Netherlands',   clientId: process.env.NL_CLIENT_ID, clientSecret: process.env.NL_CLIENT_SECRET },
-  US: { label: 'United States', clientId: process.env.US_CLIENT_ID, clientSecret: process.env.US_CLIENT_SECRET },
-  DE: { label: 'Germany',       clientId: process.env.DE_CLIENT_ID, clientSecret: process.env.DE_CLIENT_SECRET },
-  GB: { label: 'UK',            clientId: process.env.GB_CLIENT_ID, clientSecret: process.env.GB_CLIENT_SECRET },
+  C2: { label: 'C2',            clientId: process.env.C2_CLIENT_ID || fallbackId, clientSecret: process.env.C2_CLIENT_SECRET || fallbackSecret },
+  NL: { label: 'Netherlands',   clientId: process.env.NL_CLIENT_ID || fallbackId, clientSecret: process.env.NL_CLIENT_SECRET || fallbackSecret },
+  US: { label: 'United States', clientId: process.env.US_CLIENT_ID || fallbackId, clientSecret: process.env.US_CLIENT_SECRET || fallbackSecret },
+  DE: { label: 'Germany',       clientId: process.env.DE_CLIENT_ID || fallbackId, clientSecret: process.env.DE_CLIENT_SECRET || fallbackSecret },
+  GB: { label: 'UK',            clientId: process.env.GB_CLIENT_ID || fallbackId, clientSecret: process.env.GB_CLIENT_SECRET || fallbackSecret },
 };
 
 let activeRegion = process.env.ACTIVE_REGION || 'GB';
