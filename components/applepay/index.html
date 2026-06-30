@@ -38,29 +38,20 @@
 
       <!-- Mode tabs -->
       <div class="mode-tabs">
-        <div class="mode-tab active" data-mode="pay">Pay Now</div>
-        <div class="mode-tab" data-mode="vault">Pay &amp; Save</div>
+        <div class="mode-tab active" data-mode="pay">Pay</div>
         <div class="mode-tab" data-mode="charge">Merchant Charge</div>
       </div>
 
-      <!-- Pay Now -->
+      <!-- Pay (with optional save) -->
       <div class="section active" id="section-pay">
-        <p class="note" style="margin-bottom:16px;">Standard one-time Apple Pay payment.</p>
-        <div id="applepay-container"></div>
-        <p class="note" style="margin-top:12px;text-align:center;"><i>Test with <a href="https://developer.apple.com/apple-pay/sandbox-testing/" target="_blank">Apple Sandbox cards</a></i></p>
-        <div class="result-box" id="result-pay"></div>
-      </div>
-
-      <!-- Pay & Save -->
-      <div class="section" id="section-vault">
-        <p class="note" style="margin-bottom:12px;color:#c0392b;">Note: Per Apple guidelines, saved Apple Pay cannot be shown to returning buyers — only merchant-initiated charges.</p>
-        <div style="display:flex;align-items:center;gap:8px;background:#f9f9f9;border:1px solid #eee;border-radius:8px;padding:12px 16px;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;background:#f9f9f9;border:1px solid #eee;border-radius:8px;padding:12px 16px;margin-bottom:8px;">
           <input type="checkbox" id="chk-save-applepay" style="width:16px;height:16px;cursor:pointer;" />
           <label for="chk-save-applepay" style="font-size:14px;font-weight:500;color:#111;cursor:pointer;margin:0;">Save Apple Pay for future charges</label>
         </div>
-        <div id="applepay-vault-container"></div>
+        <p class="note" style="margin-bottom:16px;color:#c0392b;">When saving: Per Apple guidelines, saved Apple Pay cannot be shown to returning buyers — only merchant-initiated charges.</p>
+        <div id="applepay-container"></div>
         <p class="note" style="margin-top:12px;text-align:center;"><i>Test with <a href="https://developer.apple.com/apple-pay/sandbox-testing/" target="_blank">Apple Sandbox cards</a></i></p>
-        <div class="result-box" id="result-vault"></div>
+        <div class="result-box" id="result-pay"></div>
       </div>
 
       <!-- Merchant Charge -->
@@ -119,13 +110,10 @@
           script.onload = async () => {
             if (window.ApplePaySession?.supportsVersion(4) && ApplePaySession?.canMakePayments()) {
               applePayInstance = paypal.Applepay();
-              await setupPayNow(applePayInstance);
-              await setupVault(applePayInstance);
+              await setupPay(applePayInstance);
             } else {
-              ['applepay-container', 'applepay-vault-container'].forEach(id => {
-                document.getElementById(id).innerHTML =
-                  '<p style="color:#888;font-size:13px;">Apple Pay not available on this device/browser.</p>';
-              });
+              document.getElementById('applepay-container').innerHTML =
+                '<p style="color:#888;font-size:13px;">Apple Pay not available on this device/browser.</p>';
             }
           };
           document.head.appendChild(script);
@@ -201,8 +189,8 @@
         return session;
       }
 
-      // --- Pay Now ---
-      async function setupPayNow(applepay) {
+      // --- Pay (with optional save to vault) ---
+      async function setupPay(applepay) {
         const config = await applepay.config();
         if (!config.isEligible) {
           document.getElementById('applepay-container').innerHTML =
@@ -214,38 +202,6 @@
           '<apple-pay-button id="btn-appl" buttonstyle="black" type="buy" locale="en">';
 
         document.getElementById('btn-appl').addEventListener('click', () => {
-          const orderPayload = {
-            intent: 'CAPTURE',
-            purchase_units: [{ amount: { currency_code: 'USD', value: '10.00' } }],
-          };
-
-          const session = buildApplePaySession(applepay, config, orderPayload, (id, data) => {
-            const tx = data?.purchase_units?.[0]?.payments?.captures?.[0];
-            showResult('result-pay', 'success',
-              `<strong>Payment Completed</strong><br>
-               Order: <code>${id}</code><br>
-               Capture: <code>${tx?.id || '-'}</code><br>
-               Status: ${tx?.status || data.status}`
-            );
-          }, 'result-pay');
-
-          session.begin();
-        });
-      }
-
-      // --- Pay & Save (Vault) ---
-      async function setupVault(applepay) {
-        const config = await applepay.config();
-        if (!config.isEligible) {
-          document.getElementById('applepay-vault-container').innerHTML =
-            '<p style="color:#888;font-size:13px;">Apple Pay not eligible.</p>';
-          return;
-        }
-
-        document.getElementById('applepay-vault-container').innerHTML =
-          '<apple-pay-button id="btn-appl-vault" buttonstyle="black" type="buy" locale="en">';
-
-        document.getElementById('btn-appl-vault').addEventListener('click', () => {
           const saveEnabled = document.getElementById('chk-save-applepay').checked;
 
           const orderPayload = {
@@ -268,35 +224,38 @@
 
           const session = buildApplePaySession(applepay, config, orderPayload, (id, data) => {
             const tx = data?.purchase_units?.[0]?.payments?.captures?.[0];
-            const vaultInfo = data?.payment_source?.apple_pay?.attributes?.vault;
-            const vaultId = vaultInfo?.id;
-            const customerId = vaultInfo?.customer?.id;
-            const vaultStatus = vaultInfo?.status;
 
             let vaultHtml = '';
-            if (vaultId) {
-              vaultHtml = `
-                <br><br><strong>Vault Info:</strong><br>
-                Vault ID: <span class="vault-badge">${vaultId}</span><br>
-                Customer ID: <span class="vault-badge">${customerId || '-'}</span><br>
-                Status: <span class="vault-badge">${vaultStatus}</span>
-                <br><small style="color:#888">Copy Vault ID → use in "Merchant Charge" tab</small>`;
-            } else if (vaultStatus === 'APPROVED') {
-              vaultHtml = `
-                <br><br><strong>Vault Status: APPROVED</strong><br>
-                <small style="color:#888">vault.id pending — subscribe to VAULT.PAYMENT-TOKEN.CREATED webhook to receive it</small>`;
+            if (saveEnabled) {
+              const vaultInfo = data?.payment_source?.apple_pay?.attributes?.vault;
+              const vaultId = vaultInfo?.id;
+              const customerId = vaultInfo?.customer?.id;
+              const vaultStatus = vaultInfo?.status;
+
+              if (vaultId) {
+                vaultHtml = `
+                  <br><br><strong>Vault Info:</strong><br>
+                  Vault ID: <span class="vault-badge">${vaultId}</span><br>
+                  Customer ID: <span class="vault-badge">${customerId || '-'}</span><br>
+                  Status: <span class="vault-badge">${vaultStatus}</span>
+                  <br><small style="color:#888">Copy Vault ID → use in "Merchant Charge" tab</small>`;
+                // Pre-fill vault ID in charge tab
+                document.getElementById('input-vault-id').value = vaultId;
+              } else if (vaultStatus === 'APPROVED') {
+                vaultHtml = `
+                  <br><br><strong>Vault Status: APPROVED</strong><br>
+                  <small style="color:#888">vault.id pending — subscribe to VAULT.PAYMENT-TOKEN.CREATED webhook to receive it</small>`;
+              }
             }
 
-            showResult('result-vault', 'success',
-              `<strong>Payment Completed &amp; Saved</strong><br>
+            showResult('result-pay', 'success',
+              `<strong>Payment Completed${saveEnabled ? ' &amp; Saved' : ''}</strong><br>
                Order: <code>${id}</code><br>
-               Capture: <code>${tx?.id || '-'}</code>
+               Capture: <code>${tx?.id || '-'}</code><br>
+               Status: ${tx?.status || data.status}
                ${vaultHtml}`
             );
-
-            // Pre-fill vault ID in charge tab
-            if (vaultId) document.getElementById('input-vault-id').value = vaultId;
-          }, 'result-vault');
+          }, 'result-pay');
 
           session.begin();
         });
