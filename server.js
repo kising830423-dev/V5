@@ -6,13 +6,22 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const {
-  PAYPAL_CLIENT_ID,
-  PAYPAL_CLIENT_SECRET,
-  PAYPAL_MERCHANT_ID,
-  DOMAINS = 'example.com',
-  PORT = 8888,
-} = process.env;
+const { PAYPAL_MERCHANT_ID, DOMAINS = 'example.com', PORT = 8888 } = process.env;
+
+// All available regions
+const REGIONS = {
+  C2: { label: 'C2',            clientId: process.env.C2_CLIENT_ID, clientSecret: process.env.C2_CLIENT_SECRET },
+  NL: { label: 'Netherlands',   clientId: process.env.NL_CLIENT_ID, clientSecret: process.env.NL_CLIENT_SECRET },
+  US: { label: 'United States', clientId: process.env.US_CLIENT_ID, clientSecret: process.env.US_CLIENT_SECRET },
+  DE: { label: 'Germany',       clientId: process.env.DE_CLIENT_ID, clientSecret: process.env.DE_CLIENT_SECRET },
+  GB: { label: 'UK',            clientId: process.env.GB_CLIENT_ID, clientSecret: process.env.GB_CLIENT_SECRET },
+};
+
+let activeRegion = process.env.ACTIVE_REGION || 'GB';
+
+function creds() {
+  return REGIONS[activeRegion] || REGIONS.GB;
+}
 
 const base = 'https://api-m.sandbox.paypal.com';
 const sdkBase = 'https://www.sandbox.paypal.com';
@@ -33,10 +42,9 @@ app.use('/components', express.static(path.join(__dirname, 'components')));
  * ====================================================================== */
 
 async function generateAccessToken() {
-  if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
-    throw new Error('Missing API credentials');
-  }
-  const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_CLIENT_SECRET}`).toString('base64');
+  const { clientId, clientSecret } = creds();
+  if (!clientId || !clientSecret) throw new Error('Missing API credentials');
+  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const response = await fetch(`${base}/v1/oauth2/token`, {
     method: 'POST',
     body: 'grant_type=client_credentials',
@@ -47,10 +55,9 @@ async function generateAccessToken() {
 }
 
 async function generateClientToken() {
-  if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
-    throw new Error('Missing API credentials');
-  }
-  const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_CLIENT_SECRET}`).toString('base64');
+  const { clientId, clientSecret } = creds();
+  if (!clientId || !clientSecret) throw new Error('Missing API credentials');
+  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const params = new URLSearchParams();
   params.append('grant_type', 'client_credentials');
   params.append('response_type', 'client_token');
@@ -70,7 +77,8 @@ async function generateClientToken() {
 }
 
 async function generateIdToken(customerId) {
-  const auth = Buffer.from(`${PAYPAL_CLIENT_ID}:${PAYPAL_CLIENT_SECRET}`).toString('base64');
+  const { clientId, clientSecret } = creds();
+  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const params = new URLSearchParams();
   params.append('grant_type', 'client_credentials');
   params.append('response_type', 'id_token');
@@ -94,11 +102,28 @@ async function generateIdToken(customerId) {
  * API endpoints
  * ====================================================================== */
 
+// Region switching
+app.get('/api/regions', (req, res) => {
+  res.json({
+    active: activeRegion,
+    regions: Object.entries(REGIONS).map(([key, r]) => ({ key, label: r.label })),
+  });
+});
+
+app.post('/api/switch-region', (req, res) => {
+  const { region } = req.body;
+  if (!REGIONS[region]) return res.status(400).json({ error: 'Unknown region' });
+  activeRegion = region;
+  console.log(`[Region] switched to ${region}`);
+  res.json({ active: activeRegion, clientId: creds().clientId });
+});
+
 // Return client ID
 app.get('/api/client-id', (req, res) => {
   res.json({
-    clientId: PAYPAL_CLIENT_ID,
+    clientId: creds().clientId,
     merchantId: PAYPAL_MERCHANT_ID || '',
+    region: activeRegion,
   });
 });
 
@@ -224,7 +249,7 @@ app.post('/api/orders/capture', async (req, res) => {
 
 // ── BOPIS: Create order with shipping options ────────────────────────────────
 app.get('/api/config', (req, res) => {
-  res.json({ clientId: PAYPAL_CLIENT_ID });
+  res.json({ clientId: creds().clientId });
 });
 
 app.post('/api/bopis/create-order', async (req, res) => {
@@ -401,7 +426,7 @@ app.post('/api/fastlane/transaction', async (req, res) => {
 app.get('/api/fastlane/sdk-config', async (req, res) => {
   try {
     const clientToken = await generateClientToken();
-    const sdkUrl = `${sdkBase}/sdk/js?client-id=${PAYPAL_CLIENT_ID}&components=buttons,fastlane`;
+    const sdkUrl = `${sdkBase}/sdk/js?client-id=${creds().clientId}&components=buttons,fastlane`;
     res.json({ sdkUrl, clientToken });
   } catch (error) {
     res.status(500).json({ error: error.message });
