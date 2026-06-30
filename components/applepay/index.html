@@ -336,17 +336,21 @@
             body: JSON.stringify({ payload: orderPayload }),
           });
           const orderData = await orderRes.json();
-          if (!orderData.id) throw new Error(orderData.message || JSON.stringify(orderData));
+          if (!orderData.id) throw new Error(orderData.details?.[0]?.description || orderData.message || JSON.stringify(orderData));
 
-          const captureRes = await fetch(`/api/orders/${orderData.id}/capture`, { method: 'POST' });
-          const captureData = await captureRes.json();
-          const tx = captureData?.purchase_units?.[0]?.payments?.captures?.[0];
+          let finalData = orderData;
+          // MIT vault charge: if not yet COMPLETED, call capture
+          if (orderData.status !== 'COMPLETED') {
+            const captureRes = await fetch(`/api/orders/${orderData.id}/capture`, { method: 'POST' });
+            finalData = await captureRes.json();
+          }
 
+          const tx = finalData?.purchase_units?.[0]?.payments?.captures?.[0];
           showResult('result-charge', 'success',
             `<strong>Merchant Charge Completed</strong><br>
              Order: <code>${orderData.id}</code><br>
              Capture: <code>${tx?.id || '-'}</code><br>
-             Status: ${tx?.status || captureData.status}<br>
+             Status: ${tx?.status || finalData.status}<br>
              Amount: $${amount} USD`
           );
         } catch (err) {
