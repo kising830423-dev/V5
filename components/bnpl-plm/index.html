@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PayPal Pay Later — Multi-Country PLM Demo</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        padding: 24px;
+        max-width: 560px;
+        margin: 0 auto;
+        background: #f5f5f5;
+        color: #111;
+      }
+
+      .product-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 20px 24px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 16px;
+      }
+
+      .product-card h2 {
+        font-size: 17px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      .price-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: 4px;
+      }
+
+      .price {
+        font-size: 26px;
+        font-weight: 700;
+        color: #0070ba;
+      }
+
+      .currency-badge {
+        font-size: 13px;
+        color: #888;
+      }
+
+      /* Country selector */
+      .country-bar {
+        background: #fff;
+        border-radius: 12px;
+        padding: 14px 20px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .country-bar label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #555;
+        white-space: nowrap;
+      }
+
+      .country-bar select {
+        flex: 1;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        font-size: 14px;
+        cursor: pointer;
+        background: #fafafa;
+        outline: none;
+      }
+
+      .country-bar select:focus {
+        border-color: #0070ba;
+        background: #fff;
+      }
+
+      /* PLM */
+      .plm-box {
+        background: #fff;
+        border-radius: 12px;
+        padding: 16px 20px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 16px;
+        min-height: 60px;
+      }
+
+      .section-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: #999;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+
+      /* Buttons */
+      .buttons-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 16px 20px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        margin-bottom: 16px;
+      }
+
+      .divider {
+        height: 1px;
+        background: #f0f0f0;
+        margin: 14px 0;
+      }
+
+      #result-message {
+        margin-top: 4px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        display: none;
+      }
+
+      #result-message.success {
+        background: #e8f7ee;
+        color: #1a7a3c;
+        display: block;
+      }
+
+      #result-message.error {
+        background: #fff0f0;
+        color: #b00020;
+        display: block;
+      }
+
+      .loading-hint {
+        font-size: 12px;
+        color: #bbb;
+        text-align: center;
+        padding: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="/components/nav.js"></script>
+
+    <!-- Product info -->
+    <div class="product-card">
+      <h2>Demo Product</h2>
+      <div class="price-row">
+        <span class="price" id="display-price">120.00</span>
+        <span class="currency-badge" id="display-currency">EUR</span>
+      </div>
+    </div>
+
+    <!-- Buyer Country Selector -->
+    <div class="country-bar">
+      <label>Buyer Country</label>
+      <select id="country-select" onchange="onCountryChange(this.value)">
+        <option value="US">🇺🇸 United States (USD)</option>
+        <option value="AU">🇦🇺 Australia (AUD)</option>
+        <option value="CA">🇨🇦 Canada (CAD)</option>
+        <option value="GB">🇬🇧 United Kingdom (GBP)</option>
+        <option value="DE" selected>🇩🇪 Germany (EUR)</option>
+        <option value="FR">🇫🇷 France (EUR)</option>
+        <option value="IT">🇮🇹 Italy (EUR)</option>
+        <option value="ES">🇪🇸 Spain (EUR)</option>
+      </select>
+    </div>
+
+    <!-- Buttons -->
+    <div class="buttons-card">
+      <div class="section-label">PayPal</div>
+      <div id="paypal-button-container"></div>
+
+      <div class="divider"></div>
+
+      <div class="section-label">Pay Later</div>
+      <div id="paylater-button-container"><div class="loading-hint">Loading…</div></div>
+    </div>
+
+    <div id="result-message"></div>
+
+    <!-- PLM -->
+    <div class="plm-box">
+      <div class="section-label">Pay Later Message (PLM)</div>
+      <div id="plm-container"><div class="loading-hint">Loading…</div></div>
+    </div>
+
+    <script>
+      // ── Country config (mirrors red project's buyerCountry list) ──
+      const COUNTRY_CONFIG = {
+        US: { currency: 'USD', amount: '120.00', amountNum: 120 },
+        AU: { currency: 'AUD', amount: '120.00', amountNum: 120 },
+        CA: { currency: 'CAD', amount: '120.00', amountNum: 120 },
+        GB: { currency: 'GBP', amount: '120.00', amountNum: 120 },
+        DE: { currency: 'EUR', amount: '120.00', amountNum: 120 },
+        FR: { currency: 'EUR', amount: '120.00', amountNum: 120 },
+        IT: { currency: 'EUR', amount: '120.00', amountNum: 120 },
+        ES: { currency: 'EUR', amount: '120.00', amountNum: 120 },
+      };
+
+      // ── Read country from URL param (default DE) ──
+      const urlParams = new URLSearchParams(window.location.search);
+      const COUNTRY = urlParams.get('country') || 'DE';
+      const CONFIG  = COUNTRY_CONFIG[COUNTRY] || COUNTRY_CONFIG.DE;
+
+      // Sync selector and price display
+      document.getElementById('country-select').value = COUNTRY;
+      document.getElementById('display-price').textContent = CONFIG.amount;
+      document.getElementById('display-currency').textContent = CONFIG.currency;
+
+      // Country change → reload page with ?country=XX
+      function onCountryChange(code) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('country', code);
+        window.location.href = url.toString();
+      }
+
+      // ── Load PayPal SDK ──
+      let sdkReady = false;
+
+      (async () => {
+        const res = await fetch('/api/client-id');
+        const { clientId } = await res.json();
+
+        const script = document.createElement('script');
+        script.src = [
+          `https://www.paypal.com/sdk/js`,
+          `?client-id=${clientId}`,
+          `&components=buttons,messages`,
+          `&currency=${CONFIG.currency}`,
+          `&buyer-country=${COUNTRY}`,
+          `&enable-funding=paylater`,   // 必须：本账号 Pay Later 默认关闭，独立按钮也依赖此参数激活
+        ].join('');
+
+        script.onload = () => {
+          sdkReady = true;
+          initPLM();
+          initButtons();
+          initPayLater();
+        };
+        script.onerror = () => {
+          document.getElementById('plm-container').innerHTML =
+            '<div class="loading-hint" style="color:#e00">SDK load failed</div>';
+        };
+        document.head.appendChild(script);
+      })();
+
+      // ── PLM ──
+      function initPLM() {
+        const container = document.getElementById('plm-container');
+        container.innerHTML = '';
+        paypal.Messages({
+          amount: CONFIG.amountNum,
+          currency: CONFIG.currency,
+          buyerCountry: COUNTRY,
+          pageType: 'product-details',
+          style: { layout: 'text', logo: { type: 'inline' } },
+        }).render('#plm-container');
+      }
+
+      // ── Shared createOrder / onApprove ──
+      async function createOrder() {
+        try {
+          const res = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              payload: {
+                intent: 'CAPTURE',
+                payment_source: {
+                  paypal: {
+                    experience_context: {
+                      payment_method_preference: 'IMMEDIATE_PAYMENT_REQUIRED',
+                      landing_page: 'LOGIN',
+                      user_action: 'PAY_NOW',
+                      shipping_preference: 'GET_FROM_FILE',
+                      return_url: 'https://example.com/returnUrl',
+                      cancel_url: 'https://example.com/cancelUrl',
+                    },
+                  },
+                },
+                purchase_units: [{
+                  amount: { currency_code: CONFIG.currency, value: CONFIG.amount },
+                }],
+              },
+            }),
+          });
+          const data = await res.json();
+          if (data.id) return data.id;
+          throw new Error(JSON.stringify(data));
+        } catch (err) {
+          showMsg('Failed to create order: ' + err, true);
+        }
+      }
+
+      async function onApprove(data, actions) {
+        try {
+          const res = await fetch(`/api/orders/${data.orderID}/capture`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          const orderData = await res.json();
+          const errDetail = orderData?.details?.[0];
+          if (errDetail?.issue === 'INSTRUMENT_DECLINED') return actions.restart();
+          if (errDetail) throw new Error(`${errDetail.description} (${orderData.debug_id})`);
+          const tx = orderData?.purchase_units?.[0]?.payments?.captures?.[0]
+                  || orderData?.purchase_units?.[0]?.payments?.authorizations?.[0];
+          showMsg(`✓ ${tx.status}: ${tx.id}`);
+          console.log('Capture result', JSON.stringify(orderData, null, 2));
+        } catch (err) {
+          showMsg('Payment failed: ' + err, true);
+        }
+      }
+
+      // ── PayPal Standard Button ──
+      function initButtons() {
+        paypal.Buttons({
+          style: { shape: 'rect', layout: 'vertical', label: 'pay' },
+          createOrder,
+          onApprove,
+        }).render('#paypal-button-container');
+      }
+
+      // ── Pay Later Button ──
+      function initPayLater() {
+        const plContainer = document.getElementById('paylater-button-container');
+        plContainer.innerHTML = '';
+
+        const btn = paypal.Buttons({
+          fundingSource: paypal.FUNDING.PAYLATER,
+          style: { shape: 'rect' },
+          createOrder,
+          onApprove,
+        });
+
+        if (btn.isEligible()) {
+          btn.render('#paylater-button-container');
+        } else {
+          plContainer.innerHTML =
+            '<div class="loading-hint">Pay Later not available for this country/currency combination.</div>';
+        }
+      }
+
+      function showMsg(msg, isError = false) {
+        const el = document.getElementById('result-message');
+        el.innerHTML = msg;
+        el.className = isError ? 'error' : 'success';
+      }
+    </script>
+  </body>
+</html>

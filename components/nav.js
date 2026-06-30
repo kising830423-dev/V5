@@ -7,6 +7,8 @@
     { label: 'Fastlane', path: '/components/fastlane/index.html' },
     { label: 'Google Pay', path: '/components/googlepay/index.html' },
     { label: 'Apple Pay', path: '/components/applepay/index.html' },
+    { label: 'BNPL/PLM', path: '/components/bnpl-plm/index.html' },
+    { label: 'BOPIS', path: '/components/bopis/index.html' },
   ];
 
   const currentPath = window.location.pathname;

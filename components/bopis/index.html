@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BOPIS — Buy Online, Pickup In-Store</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f7fa;
+      padding: 24px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    h2 { font-size: 20px; font-weight: 700; color: #111; margin-bottom: 4px; }
+    .subtitle { font-size: 13px; color: #666; margin-bottom: 24px; }
+
+    /* Product card */
+    .product-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .product-img {
+      width: 72px; height: 72px;
+      background: #eef2ff;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; flex-shrink: 0;
+    }
+    .product-info h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .product-info .price { font-size: 20px; font-weight: 700; color: #0070ba; }
+    .product-info .sku { font-size: 12px; color: #999; margin-top: 2px; }
+
+    /* Section label */
+    .section-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #999; margin-bottom: 8px;
+    }
+
+    /* Fulfillment selector */
+    .fulfillment-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .option-row {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px 0;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .option-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .option-radio {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid #ccc;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
+      transition: border-color 0.2s;
+    }
+    .option-radio.checked { border-color: #0070ba; }
+    .option-radio.checked::after {
+      content: ''; width: 9px; height: 9px;
+      border-radius: 50%; background: #0070ba;
+    }
+    .option-icon { font-size: 20px; flex-shrink: 0; }
+    .option-text { flex: 1; }
+    .option-title { font-size: 14px; font-weight: 600; color: #111; }
+    .option-detail { font-size: 12px; color: #666; margin-top: 2px; }
+    .option-badge {
+      font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 20px;
+      margin-top: 4px; display: inline-block;
+    }
+    .badge-free { background: #e6f4ea; color: #1a7a3c; }
+    .badge-paid { background: #fff3e0; color: #b06000; }
+
+    /* Store info */
+    .store-info {
+      background: #f0f7ff;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #004080;
+      display: none;
+    }
+    .store-info.visible { display: block; }
+    .store-info strong { display: block; margin-bottom: 2px; }
+
+    /* Order summary */
+    .summary-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .summary-row {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: #555; margin-bottom: 8px;
+    }
+    .summary-row.total {
+      font-size: 15px; font-weight: 700; color: #111;
+      border-top: 1px solid #eee; padding-top: 10px; margin-top: 4px;
+    }
+
+    /* PayPal button area */
+    .paypal-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    /* Result */
+    #result-message {
+      margin-top: 16px; padding: 14px 16px;
+      border-radius: 10px; font-size: 13px;
+      display: none;
+    }
+    #result-message.success { background: #e6f4ea; color: #1a7a3c; display: block; }
+    #result-message.error { background: #ffeaea; color: #cc0000; display: block; }
+    #result-message.info { background: #fff3e0; color: #b06000; display: block; }
+
+    /* Debug log */
+    .debug-box {
+      background: #1a1a1a; color: #0f0; border-radius: 10px;
+      padding: 14px; font-size: 11px; font-family: monospace;
+      max-height: 200px; overflow-y: auto; margin-top: 16px;
+    }
+    .debug-box .log-line { margin-bottom: 4px; }
+    .debug-box .log-ts { color: #666; }
+    .debug-box .log-label { color: #66ccff; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script src="/components/nav.js"></script>
+
+  <h2>BOPIS Demo</h2>
+  <p class="subtitle">Buy Online, Pickup In-Store — PayPal onShippingOptionsChange</p>
+
+  <!-- Product -->
+  <div class="product-card">
+    <div class="product-img">🎧</div>
+    <div class="product-info">
+      <h3>Wireless Headphones Pro</h3>
+      <div class="price" id="display-price">£59.00</div>
+      <div class="sku">SKU: WHP-2024-BLK</div>
+    </div>
+  </div>
+
+  <!-- Fulfillment Options -->
+  <div class="fulfillment-card">
+    <div class="section-label">Fulfillment Method</div>
+
+    <div class="option-row" onclick="selectFulfillment('delivery')">
+      <div class="option-radio checked" id="radio-delivery"></div>
+      <div class="option-icon">🚚</div>
+      <div class="option-text">
+        <div class="option-title">Home Delivery</div>
+        <div class="option-detail">Standard 3–5 business days</div>
+        <span class="option-badge badge-paid">£3.99</span>
+      </div>
+    </div>
+
+    <div class="option-row" onclick="selectFulfillment('pickup')">
+      <div class="option-radio" id="radio-pickup"></div>
+      <div class="option-icon">🏪</div>
+      <div class="option-text">
+        <div class="option-title">Click &amp; Collect</div>
+        <div class="option-detail">Ready in 2 hours · Clapham Junction</div>
+        <span class="option-badge badge-free">FREE</span>
+      </div>
+    </div>
+
+    <!-- Store selector (shown when pickup selected) -->
+    <div class="store-info" id="store-info">
+      <select id="store-select" onchange="changeStore(this.value)"
+        style="width:100%;padding:8px;border:1px solid #dde;border-radius:8px;font-size:14px;margin-bottom:8px;background:#fff;">
+        <option value="PICKUP_CLAPHAM">📍 Clapham Junction — SW11 1PW</option>
+        <option value="PICKUP_OXFORD">📍 Oxford Street — W1D 1AN</option>
+        <option value="PICKUP_BHAM">📍 Birmingham Bullring — B5 4BU</option>
+      </select>
+      <div id="store-detail" style="font-size:13px;color:#004080;"></div>
+    </div>
+  </div>
+
+  <!-- Order Summary -->
+  <div class="summary-card">
+    <div class="section-label">Order Summary</div>
+    <div class="summary-row">
+      <span>Wireless Headphones Pro</span>
+      <span>£59.00</span>
+    </div>
+    <div class="summary-row">
+      <span id="shipping-label">Delivery</span>
+      <span id="shipping-cost">£3.99</span>
+    </div>
+    <div class="summary-row total">
+      <span>Total</span>
+      <span id="order-total">£60.99</span>
+    </div>
+  </div>
+
+  <!-- PayPal Button -->
+  <div class="paypal-card">
+    <div class="section-label">Pay with PayPal</div>
+    <div id="paypal-button-container"></div>
+    <!-- QR Code section (pickup only) -->
+    <div id="qr-section" style="display:none;margin-top:16px;border-top:1px solid #eee;padding-top:16px;">
+      <div class="section-label">或扫码支付 (In-Store QR)</div>
+      <button id="qr-btn" onclick="generateQR()"
+        style="width:100%;padding:12px;background:#111;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;margin-bottom:12px;">
+        🔲 生成取货二维码
+      </button>
+      <div id="qr-display" style="display:none;text-align:center;">
+        <canvas id="qr-canvas" style="border:8px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,0.15);border-radius:8px;"></canvas>
+        <p style="font-size:12px;color:#888;margin-top:8px">买家扫码用 PayPal App 付款</p>
+        <button onclick="checkPayment()"
+          style="margin-top:8px;padding:8px 20px;background:#0070ba;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;">
+          ✓ 确认收款
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-message"></div>
+
+  <!-- Debug log -->
+  <div class="debug-box" id="debug-log">
+    <div class="log-line"><span class="log-label">[BOPIS]</span> Ready — select fulfillment method and click PayPal</div>
+  </div>
+
+  <script>
+    const PRODUCT_PRICE = 59.00;
+    const DELIVERY_COST = 1.99;
+    const PICKUP_COST   = 0.00;
+    const CURRENCY      = 'GBP';
+    const REF_ID        = 'BOPIS-REF-001';
+
+    // Multiple store locations
+    const STORES = {
+      'PICKUP_CLAPHAM': {
+        id: 'PICKUP_CLAPHAM',
+        name: 'S2S 3424 Clapham Junction',
+        display: 'Clapham Junction Store',
+        detail: 'Store #3424 · 123 Test Avenue, SW11 1PW',
+        hours: 'Mon–Sat 9am–8pm · Sun 11am–5pm',
+        address: { address_line_1: '#3424', address_line_2: '123 Test Avenue', admin_area_2: 'Clapham Junction', postal_code: 'SW11 1PW', country_code: 'GB' }
+      },
+      'PICKUP_OXFORD': {
+        id: 'PICKUP_OXFORD',
+        name: 'S2S 001 Oxford Street',
+        display: 'Oxford Street Store',
+        detail: 'Store #001 · 123 Oxford Street, W1D 1AN',
+        hours: 'Mon–Sat 9am–9pm · Sun 12am–6pm',
+        address: { address_line_1: '123 Oxford Street', admin_area_2: 'London', postal_code: 'W1D 1AN', country_code: 'GB' }
+      },
+      'PICKUP_BHAM': {
+        id: 'PICKUP_BHAM',
+        name: 'S2S 002 Birmingham Bullring',
+        display: 'Birmingham Bullring',
+        detail: 'Store #002 · 7 Bullring, B5 4BU',
+        hours: 'Mon–Sat 9am–8pm · Sun 11am–5pm',
+        address: { address_line_1: '7 Bullring', admin_area_2: 'Birmingham', postal_code: 'B5 4BU', country_code: 'GB' }
+      }
+    };
+
+    let selectedStoreId = 'PICKUP_CLAPHAM';
+    const STORE = () => STORES[selectedStoreId];
+
+    let fulfillmentMode = 'delivery'; // 'delivery' | 'pickup'
+
+    // ── UI helpers ──────────────────────────────────────────
+    function selectFulfillment(mode) {
+      fulfillmentMode = mode;
+
+      document.getElementById('radio-delivery').className =
+        'option-radio' + (mode === 'delivery' ? ' checked' : '');
+      document.getElementById('radio-pickup').className =
+        'option-radio' + (mode === 'pickup' ? ' checked' : '');
+      document.getElementById('store-info').className =
+        'store-info' + (mode === 'pickup' ? ' visible' : '');
+
+      const cost = mode === 'pickup' ? PICKUP_COST : DELIVERY_COST;
+      const total = (PRODUCT_PRICE + cost).toFixed(2);
+
+      document.getElementById('shipping-label').textContent =
+        mode === 'pickup' ? 'Click & Collect' : 'Delivery';
+      document.getElementById('shipping-cost').textContent =
+        cost === 0 ? 'FREE' : '£' + cost.toFixed(2);
+      document.getElementById('order-total').textContent = '£' + total;
+      document.getElementById('display-price').textContent = '£' + total;
+
+      document.getElementById('qr-section').style.display =
+        mode === 'pickup' ? 'block' : 'none';
+      if (mode === 'pickup') updateStoreDetail();
+      log('Fulfillment changed → ' + mode + ' | total £' + total);
+    }
+
+    function changeStore(id) {
+      selectedStoreId = id;
+      updateStoreDetail();
+      log('Store changed → ' + STORE().display);
+    }
+
+    function updateStoreDetail() {
+      const s = STORE();
+      document.getElementById('store-detail').innerHTML =
+        `<strong>${s.display}</strong><br>${s.detail}<br><span style="color:#666">${s.hours}</span>`;
+    }
+
+    // ── QR Code flow ─────────────────────────────────────────
+    let currentOrderId = null;
+
+    async function generateQR() {
+      log('Generating QR order…');
+      document.getElementById('qr-btn').disabled = true;
+      document.getElementById('qr-btn').textContent = '⏳ Creating order…';
+
+      const res = await fetch('/api/bopis/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productPrice: PRODUCT_PRICE.toFixed(2),
+          shippingCost: PICKUP_COST.toFixed(2),
+          total: PRODUCT_PRICE.toFixed(2),
+          currency: CURRENCY,
+          isPickup: true,
+          storeName: STORE().name,
+          storeAddress: STORE().address
+        })
+      });
+      const { id, payerActionUrl, error } = await res.json();
+      if (error || !id) {
+        log('QR order failed: ' + (error || 'no id'));
+        document.getElementById('qr-btn').disabled = false;
+        document.getElementById('qr-btn').textContent = '🔲 生成取货二维码';
+        return;
+      }
+      currentOrderId = id;
+      log(`QR order created → ${id}`);
+      log(`PayerActionUrl: ${payerActionUrl}`);
+
+      // Generate QR using qrcode.js (same as offline-payment project)
+      const canvas = document.getElementById('qr-canvas');
+      await QRCode.toCanvas(canvas, payerActionUrl, {
+        width: 240, margin: 2, errorCorrectionLevel: 'H',
+        color: { dark: '#000', light: '#fff' }
+      });
+      // Add PayPal logo in center
+      const ctx = canvas.getContext('2d');
+      const logoSize = 48, pad = 5;
+      const x = (canvas.width - logoSize) / 2, y = (canvas.height - logoSize) / 2;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.roundRect(x - pad, y - pad, logoSize + pad*2, logoSize + pad*2, 6);
+      ctx.fill();
+      const logo = new Image();
+      logo.crossOrigin = 'anonymous';
+      logo.src = 'https://www.paypalobjects.com/webstatic/icon/pp258.png';
+      await new Promise(r => { logo.onload = r; logo.onerror = r; });
+      ctx.drawImage(logo, x, y, logoSize, logoSize);
+
+      // Show order ID below QR
+      canvas.insertAdjacentHTML('afterend', `<br><code style="font-size:10px;color:#999">${id}</code>`);
+      document.getElementById('qr-display').style.display = 'block';
+      document.getElementById('qr-btn').style.display = 'none';
+    }
+
+    async function checkPayment() {
+      if (!currentOrderId) return;
+      log(`Checking payment status for ${currentOrderId}…`);
+      const res = await fetch('/api/bopis/check-and-capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderID: currentOrderId })
+      });
+      const result = await res.json();
+      log(`Status: ${result.status}`);
+      if (result.status === 'COMPLETED') {
+        showResult(
+          `✅ QR 支付成功！<br>` +
+          `Order: <code>${currentOrderId}</code><br>` +
+          `Fulfillment: <strong>🏪 ${result.storeName}</strong><br>` +
+          `Pickup Code: <strong style="font-size:22px;letter-spacing:3px">${result.pickupCode}</strong>`,
+          'success'
+        );
+        document.getElementById('qr-display').style.display = 'none';
+      } else {
+        log(`Not yet paid — status: ${result.status}. Ask buyer to scan and pay.`);
+      }
+    }
+
+    function log(msg) {
+      const box = document.getElementById('debug-log');
+      const ts  = new Date().toLocaleTimeString();
+      const div = document.createElement('div');
+      div.className = 'log-line';
+      div.innerHTML = `<span class="log-ts">[${ts}]</span> <span class="log-label">[BOPIS]</span> ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function showResult(msg, type = 'success') {
+      const el = document.getElementById('result-message');
+      el.className = type;
+      el.innerHTML = msg;
+    }
+
+    // ── PayPal SDK ──────────────────────────────────────────
+    (async () => {
+      const configRes = await fetch('/api/config');
+      const { clientId } = await configRes.json();
+
+      const script = document.createElement('script');
+      script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=${CURRENCY}&components=buttons`;
+      script.onload = initPayPal;
+      document.head.appendChild(script);
+    })();
+
+    function initPayPal() {
+      paypal.Buttons({
+        style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' },
+
+        // ── Create order ──────────────────────────────────
+        createOrder: async () => {
+          const isPickup = fulfillmentMode === 'pickup';
+          const shipCost = isPickup ? PICKUP_COST : DELIVERY_COST;
+          const total    = (PRODUCT_PRICE + shipCost).toFixed(2);
+          log(`createOrder → mode=${fulfillmentMode} total=£${total}`);
+
+          const res = await fetch('/api/bopis/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productPrice: PRODUCT_PRICE.toFixed(2),
+              shippingCost: shipCost.toFixed(2),
+              total,
+              currency:     CURRENCY,
+              isPickup,
+              storeId:      STORE().id,
+              storeName:    STORE().name,
+              storeAddress: STORE().address
+            })
+          });
+
+          const result = await res.json();
+          if (!result.id) {
+            const details = (result.details || []).map(d => `↳ ${d.issue}: ${d.description}`).join('\n');
+            log(`createOrder FAILED: ${result.error}\n${details}`);
+            throw new Error(result.error + (details ? '\n' + details : ''));
+          }
+          const { id } = result;
+          log(`Order created → ${id}`);
+          return id;
+        },
+
+        // ── Approved → 直接 capture ───────────
+        // create-order 时已传门店地址 + S2S 名称 + SET_PROVIDED_ADDRESS（地址锁定），无需 PATCH
+        onApprove: async (data) => {
+          log(`onApprove → orderID=${data.orderID}`);
+          showResult('⏳ Capturing payment…', 'info');
+          const res = await fetch('/api/orders/capture', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderID: data.orderID })
+          });
+          const result = await res.json();
+          const status   = result.status;
+          const ship     = result.purchase_units?.[0]?.shipping;
+          const isPickup = fulfillmentMode === 'pickup';
+
+          log(`Captured → status=${status || result.name || 'unknown'} pickup=${isPickup}`);
+          if (result.name) {
+            log(`PayPal error: ${result.name} — ${result.message}`);
+            if (result._details) result._details.forEach(d => log(`  ↳ ${d.issue}: ${d.description}`));
+          }
+
+          if (status === 'COMPLETED') {
+            const pickupCode = result.pickupCode || '—';
+            showResult(
+              `✅ Payment captured!<br>` +
+              `Order: <code>${data.orderID}</code><br>` +
+              `Fulfillment: <strong>${isPickup ? '🏪 Click & Collect — ' + STORE().name : '🚚 Home Delivery'}</strong><br>` +
+              (isPickup ? `Pickup Code: <strong style="font-size:20px;letter-spacing:2px">${pickupCode}</strong><br>` : '') +
+              (isPickup ? `Store: ${STORE().address.address_line_1}, ${STORE().address.postal_code}` : ''),
+              'success'
+            );
+          } else if (result.name) {
+            const details = (result._details || []).map(d => `<br>↳ ${d.issue}: ${d.description}`).join('');
+            showResult(`❌ ${result.name}: ${result.message}${details}`, 'error');
+          } else {
+            showResult(`⚠️ Status: ${status}`, 'error');
+          }
+        },
+
+        onError: (err) => {
+          log('ERROR: ' + err.message);
+          showResult('❌ ' + err.message, 'error');
+        },
+
+        onCancel: () => {
+          log('Cancelled by user');
+          showResult('ℹ️ Payment cancelled.', 'info');
+        }
+
+      }).render('#paypal-button-container');
+
+      log('PayPal Buttons rendered');
+    }
+  </script>
+</body>
+</html>
