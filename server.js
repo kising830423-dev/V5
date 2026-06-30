@@ -178,6 +178,8 @@ app.post('/api/orders', async (req, res) => {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
+        // Required when payment_source is specified (e.g. vault_id MIT charge)
+        'PayPal-Request-Id': `order-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       },
       body: JSON.stringify(orderPayload),
     });
