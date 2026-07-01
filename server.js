@@ -145,7 +145,7 @@ app.get('/api/client-token', async (req, res) => {
 // Return id_token (for Save Payment vault returning payer)
 app.get('/api/id-token', async (req, res) => {
   try {
-    const customerId = req.query.customerId || 'lHDyWwAPxW';
+    const customerId = req.query.customerId || 'WlDwQeDWtY';
     const idToken = await generateIdToken(customerId);
     res.json({ idToken });
   } catch (error) {

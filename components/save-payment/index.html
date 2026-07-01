@@ -12,16 +12,33 @@
     <script src="/components/nav.js"></script>
     <h2 style="padding:20px 20px 0">Save Payment Method (Vault)</h2>
     <p style="font-size:13px;color:#666">PayPal vault with returning payer support (id_token)</p>
+    <p id="mode-banner" style="display:none;font-size:13px;padding:8px 12px;border-radius:6px;margin:0 0 8px;"></p>
     <div id="paypal-button-container"></div>
     <p id="result-message"></p>
 
     <script>
       (async () => {
         try {
+          // Returning buyer: read customerID from URL and request a scoped id_token
+          const customerID = new URLSearchParams(location.search).get('customerID');
+
+          const banner = document.getElementById('mode-banner');
+          if (customerID) {
+            banner.style.display = 'block';
+            banner.style.background = '#e6f9ee';
+            banner.style.color = '#1a6b3c';
+            banner.innerHTML = `Returning buyer mode — customer ID: <code>${customerID}</code>`;
+          } else {
+            banner.style.display = 'block';
+            banner.style.background = '#f0f7ff';
+            banner.style.color = '#0070ba';
+            banner.textContent = 'New buyer mode — a customer ID will be created after saving.';
+          }
+
           // Get client ID and id_token
           const [clientRes, tokenRes] = await Promise.all([
             fetch('/api/client-id'),
-            fetch('/api/id-token'),
+            fetch('/api/id-token' + (customerID ? `?customerId=${encodeURIComponent(customerID)}` : '')),
           ]);
           const { clientId } = await clientRes.json();
           const { idToken } = await tokenRes.json();
