@@ -89,6 +89,15 @@
 
           const { clientId } = await fetch('/api/client-id').then(r => r.json());
 
+          // PayPal SDK caches the buyer session in localStorage (__paypal_storage__),
+          // which persists across reloads. When switching customer id, the SDK would
+          // reuse the stale session and ignore the new id_token. Clear it so the
+          // freshly-loaded id_token (new customer) is actually honored.
+          try {
+            localStorage.removeItem('__paypal_storage__');
+            sessionStorage.removeItem('__paypal_storage__');
+          } catch (e) {}
+
           const script = document.createElement('script');
           script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}`;
 
