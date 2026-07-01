@@ -36,7 +36,13 @@
           //   no ?customerID       → New buyer (clean, mode A): no id_token, no saved methods
           //   ?customerID=<demo>   → Default demo customer (mode B): scoped id_token
           //   ?customerID=<other>  → Returning buyer: scoped id_token
-          const customerID = new URLSearchParams(location.search).get('customerID');
+          const urlParams = new URLSearchParams(location.search);
+          const customerID = urlParams.get('customerID');
+          // fresh=1 marks a landing right after a new-buyer vault. The vault token
+          // needs a few seconds to propagate before the id_token recognizes it, so
+          // we wait before loading the SDK — otherwise the button renders generic
+          // and the user would have to click Load manually.
+          const isFresh = urlParams.get('fresh') === '1';
 
           const { demoCustomerId } = await fetch('/api/demo-customer').then(r => r.json());
 
@@ -97,6 +103,15 @@
             localStorage.removeItem('__paypal_storage__');
             sessionStorage.removeItem('__paypal_storage__');
           } catch (e) {}
+
+          // Freshly-vaulted customer: wait for the vault token to propagate so the
+          // returning-buyer button loads one-click automatically (no manual Load).
+          if (customerID && isFresh) {
+            resultMessage('Loading your saved payment method…');
+            history.replaceState(null, '', `?customerID=${encodeURIComponent(customerID)}`);
+            await new Promise((r) => setTimeout(r, 3500));
+            resultMessage('');
+          }
 
           const script = document.createElement('script');
           script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}`;
@@ -182,7 +197,7 @@
               // Manual: show a link to the returning-buyer view. Clicking it
               // navigates to ?customerID=<id>, which then auto-loads the button.
               const vaultInfo = newCustomerId
-                ? `<br>Vault Customer ID: ${newCustomerId}<br><a href="?customerID=${encodeURIComponent(newCustomerId)}">See returning buyer experience</a>`
+                ? `<br>Vault Customer ID: ${newCustomerId}<br><a href="?customerID=${encodeURIComponent(newCustomerId)}&fresh=1">See returning buyer experience</a>`
                 : '';
               resultMessage(`Transaction ${transaction.status}: ${transaction.id}${vaultInfo}`);
               console.log('Capture result', JSON.stringify(orderData, null, 2));
