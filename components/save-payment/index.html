@@ -18,7 +18,12 @@
       <select id="mode-select" style="padding:6px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;cursor:pointer;">
         <option value="new">New buyer (clean — no saved methods)</option>
         <option value="demo">Default demo customer (has saved method)</option>
+        <option value="returning">Returning buyer (enter customer ID)</option>
       </select>
+    </div>
+    <div id="returning-input-row" style="display:none;align-items:center;gap:8px;margin:0 0 8px;">
+      <input id="returning-customer-id" placeholder="Enter customer ID" style="padding:6px 10px;border:1px solid #ccc;border-radius:6px;font-size:13px;width:220px;" />
+      <button id="returning-load" style="padding:6px 14px;border:none;border-radius:6px;background:#0070ba;color:#fff;font-size:13px;cursor:pointer;">Load</button>
     </div>
     <p id="mode-banner" style="display:none;font-size:13px;padding:8px 12px;border-radius:6px;margin:0 0 8px;"></p>
     <div id="paypal-button-container"></div>
@@ -37,14 +42,37 @@
 
           // Wire up the mode selector (navigates + reloads)
           const modeSelect = document.getElementById('mode-select');
-          modeSelect.value = customerID ? 'demo' : 'new';
+          const returningRow = document.getElementById('returning-input-row');
+          const returningInput = document.getElementById('returning-customer-id');
+
+          // Determine initial mode from the URL
+          let initialMode = 'new';
+          if (customerID === demoCustomerId) initialMode = 'demo';
+          else if (customerID) initialMode = 'returning';
+          modeSelect.value = initialMode;
+          if (initialMode === 'returning') {
+            returningRow.style.display = 'flex';
+            returningInput.value = customerID;
+          }
+
           modeSelect.addEventListener('change', () => {
             if (modeSelect.value === 'demo') {
               location.search = `?customerID=${encodeURIComponent(demoCustomerId)}`;
+            } else if (modeSelect.value === 'returning') {
+              // Reveal input; navigate only after user enters an ID and clicks Load
+              returningRow.style.display = 'flex';
+              returningInput.focus();
             } else {
               location.search = '';
             }
           });
+
+          const loadReturning = () => {
+            const id = returningInput.value.trim();
+            if (id) location.search = `?customerID=${encodeURIComponent(id)}`;
+          };
+          document.getElementById('returning-load').addEventListener('click', loadReturning);
+          returningInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadReturning(); });
 
           const banner = document.getElementById('mode-banner');
           banner.style.display = 'block';
