@@ -142,16 +142,26 @@ app.get('/api/client-token', async (req, res) => {
   }
 });
 
+// Default demo customer that already has a vaulted payment method (for demo mode B)
+const DEMO_CUSTOMER_ID = 'WlDwQeDWtY';
+
 // Return id_token (for Save Payment vault returning payer)
+// No customerId → unscoped token (clean new buyer, mode A)
+// customerId provided → scoped token (returning buyer / demo customer, mode B)
 app.get('/api/id-token', async (req, res) => {
   try {
-    const customerId = req.query.customerId || 'WlDwQeDWtY';
+    const customerId = req.query.customerId || null;
     const idToken = await generateIdToken(customerId);
     res.json({ idToken });
   } catch (error) {
     console.error('Failed to generate id token:', error);
     res.status(500).json({ error: error.message });
   }
+});
+
+// Expose the demo customer id so the frontend can offer it as a quick option
+app.get('/api/demo-customer', (req, res) => {
+  res.json({ demoCustomerId: DEMO_CUSTOMER_ID });
 });
 
 // Create order — Standard / Advanced / Save Payment
