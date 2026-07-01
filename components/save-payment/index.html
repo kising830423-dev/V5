@@ -99,17 +99,40 @@
             if (idToken) script.setAttribute('data-user-id-token', idToken);
           }
 
-          script.onload = () => initVault();
+          // Returning/demo buyers already have a customer id — pay with the saved
+          // method and do NOT re-vault (which would mint a brand-new customer id).
+          const isReturning = Boolean(customerID);
+          script.onload = () => initVault(isReturning);
           document.head.appendChild(script);
         } catch (err) {
           console.error('Failed to load SDK:', err);
         }
       })();
 
-      function initVault() {
+      function initVault(isReturning) {
         window.paypal.Buttons({
           async createOrder() {
             try {
+              // New buyer → include vault attributes to save the method (creates a
+              // customer id). Returning/demo buyer → plain order, no re-vaulting.
+              const paypalSource = {
+                experience_context: {
+                  return_url: 'http://example.com',
+                  cancel_url: 'http://example.com',
+                  shipping_preference: 'NO_SHIPPING',
+                },
+              };
+              if (!isReturning) {
+                paypalSource.attributes = {
+                  vault: {
+                    store_in_vault: 'ON_SUCCESS',
+                    usage_type: 'MERCHANT',
+                    customer_type: 'CONSUMER',
+                    permit_multiple_payment_tokens: 'true',
+                  },
+                };
+              }
+
               const response = await fetch('/api/orders', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -119,23 +142,7 @@
                     purchase_units: [{
                       amount: { currency_code: 'USD', value: '110.00' },
                     }],
-                    payment_source: {
-                      paypal: {
-                        attributes: {
-                          vault: {
-                            store_in_vault: 'ON_SUCCESS',
-                            usage_type: 'MERCHANT',
-                            customer_type: 'CONSUMER',
-                            permit_multiple_payment_tokens: 'true',
-                          },
-                        },
-                        experience_context: {
-                          return_url: 'http://example.com',
-                          cancel_url: 'http://example.com',
-                          shipping_preference: 'NO_SHIPPING',
-                        },
-                      },
-                    },
+                    payment_source: { paypal: paypalSource },
                   }
                 }),
               });
