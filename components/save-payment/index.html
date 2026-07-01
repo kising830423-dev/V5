@@ -179,19 +179,13 @@
 
               const vault = orderData?.payment_source?.paypal?.attributes?.vault;
               const newCustomerId = vault?.customer?.id;
+              // Manual: show a link to the returning-buyer view. Clicking it
+              // navigates to ?customerID=<id>, which then auto-loads the button.
               const vaultInfo = newCustomerId
-                ? `<br>Vault Customer ID: ${newCustomerId}<br>Loading returning buyer experience…`
+                ? `<br>Vault Customer ID: ${newCustomerId}<br><a href="?customerID=${encodeURIComponent(newCustomerId)}">See returning buyer experience</a>`
                 : '';
               resultMessage(`Transaction ${transaction.status}: ${transaction.id}${vaultInfo}`);
               console.log('Capture result', JSON.stringify(orderData, null, 2));
-
-              // New buyer just vaulted → auto-load the returning-buyer button
-              // scoped to the freshly-created customer id (no manual Load needed).
-              if (newCustomerId) {
-                setTimeout(() => {
-                  location.search = `?customerID=${encodeURIComponent(newCustomerId)}`;
-                }, 1500);
-              }
             } catch (error) {
               console.error(error);
               resultMessage(`Transaction failed: ${error}`);
